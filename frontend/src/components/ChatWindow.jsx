@@ -44,7 +44,12 @@ export default function ChatWindow({ onAnalyticsReady }) {
       setSessionId(data.session_id)
       setMessages([{ role: 'bot', text: data.reply, id: Date.now() }])
     } catch (e) {
-      setError('Could not connect to the server. Is the backend running on port 8000?')
+      const msg = e.message || ''
+      if (msg.includes('429') || msg.includes('rate limit') || msg.includes('Rate limit')) {
+        setError('API rate limit reached. Please wait 60 seconds and refresh the page.')
+      } else {
+        setError('Could not connect to the server. Is the backend running on port 8000?')
+      }
     } finally {
       setLoading(false)
     }
