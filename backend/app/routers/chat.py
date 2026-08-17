@@ -80,7 +80,21 @@ def _execute_booking(
     Simulate booking logic: check against blocked slots, record on session.
     Returns a dict that gets fed back to Gemini as the function result.
     """
-    slot_key = f"{date} {time}"
+    # Normalise time to HH:MM 24-hour so "10:00 AM", "10:00", "10 AM" all match
+    import re
+    time_norm = time.strip()
+    # Strip AM/PM suffix and convert if present
+    am_pm = None
+    m = re.match(r"(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?", time_norm, re.IGNORECASE)
+    if m:
+        hour, minute, am_pm = int(m.group(1)), int(m.group(2) or 0), (m.group(3) or "").upper()
+        if am_pm == "PM" and hour != 12:
+            hour += 12
+        elif am_pm == "AM" and hour == 12:
+            hour = 0
+        time_norm = f"{hour:02d}:{minute:02d}"
+
+    slot_key = f"{date} {time_norm}"
     if slot_key in BLOCKED_SLOTS:
         return {
             "success": False,
