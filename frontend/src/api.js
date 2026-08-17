@@ -1,10 +1,11 @@
 /**
  * api.js — fetch wrapper for the Northstar Homes backend.
- * Base URL is read from the Vite env var VITE_API_BASE_URL,
- * defaulting to http://localhost:8000 for local development.
+ *
+ * In development: requests go to /api/... which Vite proxies to localhost:8000.
+ * In production: set VITE_API_BASE_URL to your deployed backend URL.
  */
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 
 /**
  * Send a chat message.

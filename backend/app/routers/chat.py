@@ -124,11 +124,20 @@ async def chat(request: ChatRequest) -> ChatResponse:
     full_system_prompt = SYSTEM_PROMPT + "\n\n" + get_facts_context()
 
     # 4. First Gemini call — may return text or a function call
-    response = call_llm(
-        messages=session.history,
-        system_prompt=full_system_prompt,
-        tools=[BOOK_VISIT_FUNCTION],
-    )
+    try:
+        response = call_llm(
+            messages=session.history,
+            system_prompt=full_system_prompt,
+            tools=[BOOK_VISIT_FUNCTION],
+        )
+    except Exception as exc:
+        err_str = str(exc)
+        if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+            raise HTTPException(
+                status_code=429,
+                detail="Gemini API rate limit reached. Please wait a moment and try again.",
+            )
+        raise HTTPException(status_code=500, detail=f"LLM error: {err_str[:300]}")
 
     candidate = response.candidates[0]
 

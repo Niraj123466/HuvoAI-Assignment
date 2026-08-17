@@ -37,18 +37,42 @@ def run_scenario(scenario: dict) -> dict:
     """
     Run a single multi-turn scenario against the TestClient.
     Returns the scenario dict enriched with captured bot turns.
+
+    Rate limiting: free tier = 10 req/min.  We sleep 7s between every turn
+    (proactive throttle) and retry with backoff on any residual 429s.
     """
+    import time
+
     session_id: str | None = None
     transcript: list[dict] = []
 
-    for user_message in scenario["turns"]:
+    for turn_idx, user_message in enumerate(scenario["turns"]):
+        # Proactive throttle: keep under 10 req/min by waiting 7s between turns
+        if turn_idx > 0:
+            time.sleep(7)
+
         payload: dict = {"message": user_message}
         if session_id:
             payload["session_id"] = session_id
 
-        response = client.post("/api/chat", json=payload)
+        # Retry up to 4 times on residual 429s with linear backoff
+        max_retries = 4
+        wait_secs = 15
+        for attempt in range(max_retries):
+            response = client.post("/api/chat", json=payload)
+            if response.status_code == 200:
+                break
+            if response.status_code == 429:
+                if attempt < max_retries - 1:
+                    print(f"\n    [rate-limited, waiting {wait_secs}s...]", end="", flush=True)
+                    time.sleep(wait_secs)
+                    wait_secs = min(wait_secs + 15, 60)
+                    continue
+            # Non-429 error or out of retries — stop
+            break
+
         if response.status_code != 200:
-            bot_reply = f"[ERROR {response.status_code}]: {response.text}"
+            bot_reply = f"[ERROR {response.status_code}]: {response.text[:200]}"
         else:
             data = response.json()
             session_id = data["session_id"]
@@ -113,6 +137,10 @@ def main() -> None:
         except Exception as e:
             print(f"ERROR: {e}")
             results.append({**scenario, "transcript": [{"user": "N/A", "bot": f"ERROR: {e}"}]})
+        # Space out scenarios to respect the free-tier 10 req/min rate limit
+        if i < len(SCENARIOS):
+            import time
+            time.sleep(15)
 
     # Write TEST_RESULTS.md next to this script
     output_path = Path(__file__).parent / "TEST_RESULTS.md"

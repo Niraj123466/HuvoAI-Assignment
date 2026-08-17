@@ -3,6 +3,17 @@ FastAPI application entry point.
 Sets up CORS for the Vite dev server and includes all API routers.
 """
 
+from pathlib import Path
+
+# Load environment variables from .env before anything else.
+# This ensures GOOGLE_API_KEY is available when uvicorn starts the app.
+try:
+    from dotenv import load_dotenv
+    _env_path = Path(__file__).parent.parent / ".env"
+    load_dotenv(_env_path)
+except ImportError:
+    pass  # python-dotenv not installed; rely on env vars being set externally
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 

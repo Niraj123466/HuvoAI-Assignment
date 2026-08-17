@@ -24,12 +24,12 @@ except ImportError:
 # Configuration — change model names here only, nowhere else in the codebase.
 # ---------------------------------------------------------------------------
 
-# Primary chat model — best free-tier quality/speed balance as of mid-2026.
+# Primary chat model — confirmed available on free tier with this key.
+# Model names change over time; keep this as the single config point.
 CHAT_MODEL = os.getenv("GEMINI_CHAT_MODEL", "gemini-2.5-flash")
 
-# Lighter model for structured-extraction calls (analytics), benefits from
-# the higher free-tier request rate on the Lite variant.
-ANALYTICS_MODEL = os.getenv("GEMINI_ANALYTICS_MODEL", "gemini-2.5-flash-lite")
+# Analytics model — using same model; swap to a lighter one if rate-limited.
+ANALYTICS_MODEL = os.getenv("GEMINI_ANALYTICS_MODEL", "gemini-2.5-flash")
 
 # ---------------------------------------------------------------------------
 # Gemini client — lazily initialised on first use so the module can be
@@ -91,6 +91,11 @@ def call_llm(
     config = types.GenerateContentConfig(
         system_instruction=system_prompt,
         tools=tools or [],
+        # Disable automatic function calling so we handle the function-call/
+        # result loop explicitly in the chat router (gives us full control).
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(
+            disable=True
+        ),
     )
     response = _get_client().models.generate_content(
         model=CHAT_MODEL,
